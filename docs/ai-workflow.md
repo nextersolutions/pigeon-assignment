@@ -40,9 +40,9 @@ The agents never decide what "correct" means:
    which senders retry forever. It is now a 422.
 3. **NUL characters and epoch-number timestamps were accepted.** They are now 422.
 
-The reviewer's own runaway timing probe kept running after it reported. The orchestrator's
-attempt to stop it was blocked by the permission policy, so it was left for the human to
-stop. That's a reminder that agent-spawned processes need a timeout.
+The reviewer's own timing probe kept running for a few minutes after it reported. The orchestrator's
+attempt to stop it was blocked by the permission policy, and it later exited on its own.
+That's a reminder that agent-spawned processes need a timeout.
 
 ## The design interview (summary)
 

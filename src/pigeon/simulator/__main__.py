@@ -40,7 +40,7 @@ def main(argv: list[str] | None = None) -> int:
             wait_for_health(args.base_url, args.wait)
         if args.command in ("run", "send"):
             s = send_events(args.base_url, season.delivery)
-            print(f"sent {s.sent} (accepted {s.accepted}, already known {s.duplicates}, retries {s.retries})")
+            print(f"sent {s.sent} events: {s.accepted - s.duplicates} new, {s.duplicates} duplicates ignored, {s.retries} retries")
         if args.command in ("run", "verify"):
             report = verify(args.base_url, season.expected)
             print(report.summary())
