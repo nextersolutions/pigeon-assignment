@@ -40,6 +40,22 @@ class TimerClock:
         for e in self.events:
             if isinstance(e, ClockCheck):
                 self.offsets.setdefault(self.period[e.seq], e.true_time - e.clock)
+        # Prefix max / suffix min of known true times, so bounds() is O(1) (reviewer finding:
+        # the naive scan was O(n^2) on a long unchecked period with many repeat entries).
+        self.index = {e.seq: i for i, e in enumerate(self.events)}
+        times = [self.true_time(e) for e in self.events]
+        self._lo: list[datetime | None] = []  # max known time strictly before index i
+        self._hi: list[datetime | None] = [None] * len(times)  # min known time strictly after i
+        best = None
+        for t in times:
+            self._lo.append(best)
+            if t is not None and (best is None or t > best):
+                best = t
+        best = None
+        for i in range(len(times) - 1, -1, -1):
+            self._hi[i] = best
+            if times[i] is not None and (best is None or times[i] < best):
+                best = times[i]
 
     def offset(self, e: TimerEvent) -> timedelta | None:
         return self.offsets.get(self.period[e.seq])
@@ -54,9 +70,8 @@ class TimerClock:
     def bounds(self, e: TimerEvent) -> tuple[datetime | None, datetime | None]:
         """[lo, hi] for the true time of an unresolved event, from same-timer neighbours
         by seq whose true time is known (None = unbounded). Spec §3.3."""
-        lo = [t for x in self.events if x.seq < e.seq and (t := self.true_time(x))]
-        hi = [t for x in self.events if x.seq > e.seq and (t := self.true_time(x))]
-        return (max(lo) if lo else None, min(hi) if hi else None)
+        i = self.index[e.seq]
+        return self._lo[i], self._hi[i]
 
 
 def build_clocks(events: Iterable[TimerEvent]) -> dict[str, TimerClock]:

@@ -48,6 +48,8 @@ derive everything from them on each `GET`.
 | A16 | Loft with no distance. | The bird gets `no_distance` and is not timed. |
 | A17 | Timestamp formats. (Q20) | Any ISO 8601 with an offset is accepted and normalised to UTC. Timestamps without a timezone get 422. Extra JSON fields are ignored. |
 | A18 | Unknown race in `GET /results`. | 404. A known race with no arrivals returns `[]`. |
+| A19 | Out-of-range or unstorable input: `seq` ≥ 2⁶³, NUL characters, epoch-number timestamps. | 422 at validation, never a 500 from the database. A sender would retry a 500 forever. |
+| A20 | Timestamps with more than 6 fractional digits. | Truncated to microseconds, Python's precision. Timers that resolve finer than a microsecond are not realistic. |
 
 ## Disputes we settle (Q9)
 

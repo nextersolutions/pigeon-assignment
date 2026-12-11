@@ -24,8 +24,25 @@ The agents never decide what "correct" means:
 | 1 | Design interview ("grilling"): 24 questions in 6 rounds, each with a recommended answer | Opus asks, human decides | [`decisions.md`](decisions.md) |
 | 2 | Spec, domain contract (`models.py`), Docker/compose, agent definitions | Opus | commit `Spec, decisions and project skeleton…` |
 | 3 | Oracle tests: 30+ hand-computed cases (clock periods, unresolved arrivals, ring chains, rounding at 0.005, ties, order-independence) | Opus | commit `Hand-written oracle tests…` |
-| 4 | Domain engine, test-first against the oracle | Sonnet `domain-engine` | _in progress_ |
-| 4 | Simulator, independent oracle (run in parallel with the domain engine, separate folders) | Sonnet `simulator` | _in progress_ |
+| 4a | Domain engine, test-first against the oracle | Sonnet `domain-engine` | 35/35 oracle tests green on its first run; the oracle was not touched. The agent flagged that `return_rate` counted data problems against a bird. Opus changed that rule in the spec and the code. |
+| 4b | Simulator, independent oracle (run in parallel with 4a, in separate folders) | Sonnet `simulator` | 40 unit tests, and a chaos inventory for seed 2026 |
+| 5 | API + Postgres store (started as soon as 4a landed, alongside 4b) | Sonnet `api-persistence` | 17 schema tests, plus 24 integration tests that run in Docker |
+| 6 | Cross-check: the engine vs the simulator's ground truth over 5 seeds | Opus | Both implementations agree on every race |
+| 7 | Adversarial review (read-only, wrote probe scripts outside the repo) | Sonnet `reviewer` | No wrong-result input found. Three real defects, listed below. |
+| 8 | Fixes for the review findings, each with a regression test | Opus | O(n) clock bounds; 422 for bigint overflow, NUL characters and epoch timestamps |
+
+### What the reviewer caught (and the tests didn't)
+
+1. **Quadratic `TimerClock.bounds`.** A long unchecked power-cut period with many repeat
+   entries took seconds at N = 2000 and minutes at 50 000. It now uses a precomputed prefix
+   max and suffix min (`tests/domain/test_performance.py`).
+2. **`seq` ≥ 2⁶³ passed validation**, then failed in Postgres `bigint`. That gives a 500,
+   which senders retry forever. It is now a 422.
+3. **NUL characters and epoch-number timestamps were accepted.** They are now 422.
+
+The reviewer's own runaway timing probe kept running after it reported. The orchestrator's
+attempt to stop it was blocked by the permission policy, so it was left for the human to
+stop. That's a reminder that agent-spawned processes need a timeout.
 
 ## The design interview (summary)
 

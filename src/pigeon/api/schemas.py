@@ -14,6 +14,7 @@ from typing import Annotated, Any, Literal, Union
 from pydantic import (
     AfterValidator,
     AwareDatetime,
+    BeforeValidator,
     BaseModel,
     ConfigDict,
     Field,
@@ -29,9 +30,17 @@ def _utc(value: datetime) -> datetime:
     return value.astimezone(timezone.utc)
 
 
-UtcDatetime = Annotated[AwareDatetime, AfterValidator(_utc)]
-Name = Annotated[str, Field(min_length=1)]
-Seq = Annotated[StrictInt, Field(ge=0)]
+def _iso_string(value: object) -> object:
+    """The protocol sends ISO 8601 strings; pydantic would also take epoch numbers."""
+    if not isinstance(value, (str, datetime)):
+        raise ValueError("timestamp must be an ISO 8601 string")
+    return value
+
+
+UtcDatetime = Annotated[AwareDatetime, BeforeValidator(_iso_string), AfterValidator(_utc)]
+# No NUL: Postgres text/jsonb reject it, which would surface as a 500 instead of a 422.
+Name = Annotated[str, Field(min_length=1, pattern=r"^[^\x00]+$")]
+Seq = Annotated[StrictInt, Field(ge=0, le=2**63 - 1)]  # fits the bigint column
 
 
 def fmt_dt(value: datetime) -> str:

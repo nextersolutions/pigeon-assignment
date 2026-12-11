@@ -72,3 +72,27 @@ def test_decimal_becomes_json_number_at_the_edge():
     out = to_json(BirdReport("A", "L1", "timed", speed_m_per_min=Decimal("1714.29"),
                              distance_m=Decimal("120000")))
     assert out["speed_m_per_min"] == 1714.29 and isinstance(out["speed_m_per_min"], float)
+
+
+# --- reviewer findings (orchestrator): these used to pass validation and fail later
+
+
+def arrival(**over):
+    base = {"type": "arrival", "timer_id": "T1", "seq": 1, "race_id": "R1", "ring": "A",
+            "clock": "2026-06-01T07:40:00Z"}
+    base.update(over)
+    return base
+
+
+@pytest.mark.parametrize("bad", [
+    {"seq": 2**63},            # does not fit bigint -> was a 500 from Postgres
+    {"ring": "A\x00B"},        # NUL rejected by Postgres text -> was a 500
+    {"clock": 1780000000},     # epoch number is not ISO 8601
+])
+def test_rejected_at_validation_not_in_the_database(bad):
+    with pytest.raises(ValidationError):
+        EventAdapter.validate_python(arrival(**bad))
+
+
+def test_largest_bigint_seq_is_accepted():
+    assert EventAdapter.validate_python(arrival(seq=2**63 - 1)).seq == 2**63 - 1
