@@ -123,7 +123,8 @@ Per timer: number of events, number of `power_on` (power cuts), list of clock ch
 
 One row per bird (ring group that appears in at least one race's entries):
 `rings` (sorted), `races_entered`, `races_timed`, `races_pending`, `races_lost`
-(= `not_arrived`), `return_rate = timed / (entered − pending)` (None if denominator 0),
+(= `not_arrived`), `return_rate = timed / (timed + lost)` (None if 0 — pending, `ring_conflict`
+and `no_distance` races are data problems, not the bird's fault),
 `best_speed`, `avg_speed` (over timed races, rounded half-up to 0.01).
 Races ordered by `release_at`.
 
