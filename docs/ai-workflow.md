@@ -30,6 +30,7 @@ The agents never decide what "correct" means:
 | 6 | Cross-check: the engine vs the simulator's ground truth over 5 seeds | Opus | Both implementations agree on every race |
 | 7 | Adversarial review (read-only, wrote probe scripts outside the repo) | Sonnet `reviewer` | No wrong-result input found. Three real defects, listed below. |
 | 8 | Fixes for the review findings, each with a regression test | Opus | O(n) clock bounds; 422 for bigint overflow, NUL characters and epoch timestamps |
+| 9 | End-to-end check in Docker: `scripts/verify.sh`, a fresh `git clone` into a clean folder, and the full stack on `linux/arm64` under emulation | Opus | All green. The arm64 run exposed a wall-clock performance assertion (4.6 s under QEMU) and a tight healthcheck. Both are fixed: the test now checks the growth ratio, and the healthcheck has a start period. |
 
 ### What the reviewer caught (and the tests didn't)
 
@@ -79,3 +80,30 @@ moved to `D:\tools`: `UV_CACHE_DIR`, `UV_PYTHON_INSTALL_DIR`, `TMP`, and
 `PYTHONNOUSERSITE`. The venv was rebuilt on a uv-managed Python 3.12. Every subagent prompt
 starts by sourcing that environment. Reviewers run everything in Docker, so they are not
 affected.
+
+## How to rerun the agents
+
+The subagents are plain Claude Code agent definitions. From the repo root, in Claude Code:
+
+```
+> Use the reviewer agent to look for event sequences that give wrong /results.
+> Use the domain-engine agent to make tests/domain pass.
+```
+
+Each definition pins `model: sonnet`, lists its allowed tools, and names the only directories
+it may touch. That is how two agents could work in parallel in one checkout without merge
+conflicts.
+
+## What worked, what I'd change
+
+- **Writing the oracle before the code paid off.** The domain agent's first run was green
+  against answers it couldn't influence. The simulator's independent ground truth then
+  agreed on 5 seasons, so the engine was checked twice from two directions.
+- **A read-only reviewer finds a different class of bug.** It found no wrong results (the
+  oracle covered those), but it found performance and validation-boundary failures that
+  example-based tests didn't target.
+- **Running on another platform finds yet another class.** The arm64 emulation run caught
+  timing assumptions that every native run passed.
+- **Next time:** give agent-spawned processes a hard timeout. Also start Docker before the
+  build phase, so the integration tests run as soon as the API agent finishes, not at the
+  end.

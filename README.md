@@ -25,7 +25,8 @@ This starts three services:
   every race's `/results` against its own ground truth. It prints `6 races, … expected results: OK`, or a diff.
 
 Data survives `docker compose down` followed by `up`. Only `down -v` wipes it. All images are
-official, free and multi-arch (amd64 and arm64).
+official, free and multi-arch (amd64 and arm64). The whole stack and test suite were run on
+amd64 natively and on `linux/arm64` under emulation (`DOCKER_DEFAULT_PLATFORM=linux/arm64`).
 
 ## Check everything in one go
 
